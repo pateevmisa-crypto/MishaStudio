@@ -21,3 +21,8 @@ https://pateevmisa-crypto.github.io/MishaStudio/
 - Без платных API и серверной части.
 
 Это браузерный прототип. 3D-герой процедурный, не импортированная скульптурная модель и не полноценный скелетный риг из Blender. Не добавляйте пароли и секретные ключи в публичный репозиторий.
+
+
+## Android APK
+
+An Android WebView wrapper and GitHub Actions workflow are provided in `android/`. The APK build is available as the `MishaStudio-Android-APK` workflow artifact after a successful Actions run. The current APK requires an internet connection to load the hosted 3D prototype.

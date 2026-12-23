@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>MishaStudio — герой островов 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090d20;color:#fff;font:14px system-ui}#view{position:fixed;inset:0}canvas{display:block;width:100%;height:100%;touch-action:none}.panel{position:fixed;z-index:2;background:#10182bcc;border:1px solid #8e9dc455;backdrop-filter:blur(12px);border-radius:14px;padding:10px}.top{top:10px;left:10px;right:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bottom{left:10px;right:10px;bottom:10px;display:flex;gap:7px;overflow-x:auto}.panel strong{font-size:15px;margin-right:auto}button,select{color:white;background:#34466c;border:1px solid #8ca4ce66;border-radius:9px;padding:9px 12px;font:inherit;white-space:nowrap}button.active{background:#9b6338}#hint{position:fixed;right:12px;top:76px;color:#dce7ff99;font-size:12px;text-align:right;pointer-events:none}@media(orientation:portrait){.top{max-width:calc(100% - 20px)}.bottom{bottom:8px}#hint{top:125px}}
+</style></head><body><div id="view"></div>
+<div class="panel top"><strong>⚔ Герой парящих островов · 3D</strong><select id="motion"><option value="idle">Спокойная стойка</option><option value="walk">Ходьба</option><option value="run">Бег</option><option value="jump">Прыжок</option><option value="glide">Полёт с крыльями</option><option value="wave">Приветствие</option><option value="attack">Удар мечом</option><option value="crouch">Приседание</option></select><button id="auto">Автоцикл: выкл.</button></div>
+<div id="hint">Поверни экран горизонтально<br>Проводи пальцем — вращение камеры<br>Сведи два пальца — приблизить</div>
+<div class="panel bottom"><button data-m="idle" class="active">Стойка</button><button data-m="walk">Ходьба</button><button data-m="run">Бег</button><button data-m="jump">Прыжок</button><button data-m="glide">Полёт</button><button data-m="wave">Приветствие</button><button data-m="attack">Удар</button><button data-m="crouch">Присед</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const host=document.querySelector('#view'),scene=new THREE.Scene();scene.background=new THREE.Color(0x111a38);scene.fog=new THREE.FogExp2(0x111a38,.035);
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,100);camera.position.set(4.5,3.2,8);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xb9d7ff,0x38283a,2));
+const key=new THREE.DirectionalLight(0xffdfb0,3.2);key.position.set(4,8,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
+const rim=new THREE.PointLight(0x7d8cff,24,12);rim.position.set(-4,3,-3);scene.add(rim);
+const mat=(color,rough=.7,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const leather=mat(0x75452c),leather2=mat(0x43291f),cloth=mat(0x263e50),dark=mat(0x172432),red=mat(0xb52c37),gold=mat(0xc69a4d,.35,.7),skin=mat(0xc88d68),steel=mat(0x71899a,.28,.8),boot=mat(0x30251f);
+const group=new THREE.Group();scene.add(group);
+function mesh(parent,geo,material,pos,scale){let m=new THREE.Mesh(geo,material);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+const sphere=(p,m,pos,s)=>mesh(p,new THREE.SphereGeometry(1,24,16),m,pos,s);
+const cyl=(p,m,r1,r2,h,pos,seg=16)=>mesh(p,new THREE.CylinderGeometry(r1,r2,h,seg),m,pos);
+function limb(parent,material,a,b,r1,r2){let A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),o=mesh(parent,new THREE.CylinderGeometry(r2,r1,d.length(),14),material,A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+const root=new THREE.Group();group.add(root);
+// legs, articulated at hips/knees/ankles
+const legs=[];
+for(let side of [-1,1]){let hip=new THREE.Group();hip.position.set(side*.19,.98,0);root.add(hip);sphere(hip,dark,[0,-.04,0],[.17,.19,.18]);limb(hip,cloth,[0,0,0],[0,-.39,0],.115,.09);sphere(hip,leather2,[0,-.4,0],[.105,.11,.11]);let knee=new THREE.Group();knee.position.y=-.42;hip.add(knee);sphere(knee,leather,[0,0,0],[.115,.12,.12]);limb(knee,cloth,[0,0,0],[0,-.36,0],.09,.07);let foot=new THREE.Group();foot.position.y=-.37;knee.add(foot);mesh(foot,new THREE.BoxGeometry(.19,.13,.34),boot,[0,-.045,.09]);mesh(foot,new THREE.BoxGeometry(.195,.035,.23),leather,[0,-.105,.11]);legs.push({hip,knee,foot,side})}
+// torso group
+const torso=new THREE.Group();torso.position.y=1.48;root.add(torso);
+mesh(torso,new THREE.CylinderGeometry(.27,.34,.62,12),cloth,[0,0,0]);
+sphere(torso,leather,[0,.12,.02],[.34,.34,.23]);
+mesh(torso,new THREE.BoxGeometry(.56,.16,.12),leather2,[0,-.19,.18]);
+mesh(torso,new THREE.BoxGeometry(.11,.53,.035),leather,[.14,.02,.245]);
+for(let y of [-.12,.02,.16])sphere(torso,gold,[.14,y,.27],[.035,.035,.018]);
+// chest layered leather armor plates
+for(let s of [-1,1]){let plate=mesh(torso,new THREE.SphereGeometry(1,20,12),leather,[s*.17,.18,.13],[.19,.16,.13]);plate.rotation.z=s*-.15; sphere(torso,gold,[s*.17,.18,.245],[.045,.045,.02])}
+const belt=mesh(torso,new THREE.CylinderGeometry(.33,.31,.09,16),leather2,[0,-.22,0]);belt.rotation.x=Math.PI/2;
+mesh(torso,new THREE.BoxGeometry(.12,.12,.035),gold,[0,-.22,.19]);
+const pouch=mesh(torso,new THREE.BoxGeometry(.16,.18,.12),leather,[.27,-.28,.04]);pouch.rotation.z=-.2;
+// shoulders and arms, articulated
+const arms=[];
+for(let side of [-1,1]){let shoulder=new THREE.Group();shoulder.position.set(side*.34,.24,0);torso.add(shoulder);sphere(shoulder,leather,[0,0,0],[.17,.17,.17]);sphere(shoulder,steel,[0,-.04,.02],[.16,.11,.16]);limb(shoulder,cloth,[0,0,0],[side*.04,-.34,0],.105,.08);let elbow=new THREE.Group();elbow.position.set(side*.04,-.34,0);shoulder.add(elbow);sphere(elbow,leather2,[0,0,0],[.09,.09,.09]);limb(elbow,leather,[0,0,0],[side*.025,-.29,.025],.075,.055);let hand=new THREE.Group();hand.position.set(side*.025,-.3,.025);elbow.add(hand);sphere(hand,skin,[0,0,0],[.075,.09,.07]);for(let f=0;f<4;f++)limb(hand,skin,[side*(f-1.5)*.025,-.04,.015],[side*(f-1.5)*.03,-.105,.025],.018,.012);arms.push({shoulder,elbow,hand,side})}
+// neck and head
+cyl(torso,skin,.09,.1,.16,[0,.39,0]);const head=new THREE.Group();head.position.set(0,.61,0);torso.add(head);sphere(head,skin,[0,.04,0],[.22,.27,.2]);
+sphere(head,skin,[0,-.08,.14],[.13,.09,.1]);sphere(head,mat(0x30211e),[0,-.16,.17],[.12,.045,.075]);
+for(let s of [-1,1]){sphere(head,skin,[s*.215,.01,0],[.055,.09,.07]);sphere(head,mat(0x33231e),[s*.085,.075,.174],[.045,.025,.02]);sphere(head,mat(0xe6d4ad),[s*.085,.075,.19],[.018,.018,.01]);sphere(head,mat(0x39271f),[s*.085,.075,.2],[.008,.012,.008])}
+mesh(head,new THREE.BoxGeometry(.43,.055,.32),red,[0,.245,-.005]);mesh(head,new THREE.BoxGeometry(.18,.06,.24),red,[.17,.21,.03]).rotation.z=-.25;mesh(head,new THREE.BoxGeometry(.055,.18,.055),gold,[-.12,.23,.17]);
+// hair and brow
+sphere(head,leather2,[0,.22,-.045],[.22,.12,.19]);
+// cloak hanging behind torso
+const cloak=mesh(torso,new THREE.ConeGeometry(.42,.82,8,1,true),dark,[0,-.38,-.2]);cloak.rotation.x=Math.PI;cloak.rotation.z=Math.PI;
+// shoulder straps, bracers
+for(let s of [-1,1]){mesh(torso,new THREE.BoxGeometry(.075,.52,.06),leather2,[s*.22,.02,.19]).rotation.z=s*.48;mesh(arms[s===-1?0:1].elbow,new THREE.CylinderGeometry(.09,.085,.12,12),gold,[0,-.05,0]);}
+// sword on back
+const sword=new THREE.Group();sword.position.set(-.2,.03,-.2);sword.rotation.x=-.25;sword.rotation.z=.2;torso.add(sword);mesh(sword,new THREE.BoxGeometry(.055,.9,.035),steel,[0,.38,0]);mesh(sword,new THREE.BoxGeometry(.16,.055,.07),gold,[0,-.08,0]);mesh(sword,new THREE.CylinderGeometry(.025,.025,.22,10),leather2,[0,-.2,0]);
+// feather-like glider wings
+const wings=[];for(let s of [-1,1]){let w=new THREE.Group();w.position.set(s*.23,.18,-.16);torso.add(w);let fan=mesh(w,new THREE.ConeGeometry(.34,.95,7),mat(0x9caec5,.8),[s*.25,.3,-.05]);fan.rotation.z=s*-Math.PI/2;fan.rotation.x=.3;for(let i=0;i<5;i++){let feather=mesh(w,new THREE.ConeGeometry(.055,.65,6),mat(i%2?0x7186a8:0xb4c6d9),[s*(.12+i*.09),.18-i*.035,-.08-i*.015]);feather.rotation.z=s*-1.05}wings.push(w)}
+// ground display platform
+const island=mesh(scene,new THREE.CylinderGeometry(2.5,1.9,.45,9),mat(0x4b5364),[0,-.25,0]);island.scale.z=.75;
+const grass=mesh(scene,new THREE.CylinderGeometry(2.5,2.5,.08,9),mat(0x557a65),[0,-.015,0]);grass.scale.z=.75;
+for(let i=0;i<24;i++){let a=i*2.4,r=.7+(i%5)*.32;let rock=mesh(scene,new THREE.DodecahedronGeometry(.12+(i%3)*.035),mat(i%2?0x64705e:0x9b8968),[Math.cos(a)*r,.08,Math.sin(a)*r]);rock.scale.y=.5}
+for(let i=0;i<7;i++){let a=i*6.28/7,r=1.65;let trunk=mesh(scene,new THREE.CylinderGeometry(.045,.07,.45,7),leather2,[Math.cos(a)*r,.27,Math.sin(a)*r]);sphere(scene,mat(0x3e8069),[Math.cos(a)*r,.58,Math.sin(a)*r],[.23,.3,.22])}
+const starMat=new THREE.PointsMaterial({color:0xd9d8ff,size:.035});let positions=[];for(let i=0;i<500;i++){let a=Math.random()*Math.PI*2,r=8+Math.random()*18;positions.push(Math.cos(a)*r,Math.random()*14-2,Math.sin(a)*r)}let stars=new THREE.Points(new THREE.BufferGeometry().setFromPoints(Array.from({length:500},(_,i)=>new THREE.Vector3(...positions.slice(i*3,i*3+3)))),starMat);scene.add(stars);
+let mode='idle',auto=false,prev=0,t=0,drag=false,px=0,py=0,dist=9;
+function setMode(m){mode=m;document.querySelector('#motion').value=m;document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('active',b.dataset.m===m))}
+document.querySelector('#motion').onchange=e=>setMode(e.target.value);document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));document.querySelector('#auto').onclick=e=>{auto=!auto;e.target.textContent='Автоцикл: '+(auto?'вкл.':'выкл.')};
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-px;px=e.clientX;py=e.clientY;group.rotation.y+=dx*.008});renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('wheel',e=>{dist=THREE.MathUtils.clamp(dist+e.deltaY*.008,4,15);camera.position.set(Math.sin(group.rotation.y)*dist,3.2,Math.cos(group.rotation.y)*dist)});
+let touchStart=null;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2)touchStart={d:Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}},{passive:true});renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2&&touchStart){let d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);dist=THREE.MathUtils.clamp(dist+(touchStart.d-d)*.02,4,15);touchStart.d=d;camera.position.set(Math.sin(group.rotation.y)*dist,3.2,Math.cos(group.rotation.y)*dist)}},{passive:true});
+function animate(now){requestAnimationFrame(animate);let dt=Math.min((now-prev)/1000,.04);prev=now;t+=dt;if(auto&&t>3){let modes=['walk','run','jump','glide','wave','attack','crouch','idle'];setMode(modes[Math.floor(t/3)%modes.length])}
+let p=t*(mode==='run'?11:mode==='walk'?6:2.4),s=Math.sin(p),c=Math.cos(p),moving=mode==='walk'||mode==='run',air=mode==='jump'||mode==='glide';
+root.position.y=(mode==='jump'?Math.max(0,Math.sin((t%1.35)/1.35*Math.PI))*1.05:mode==='glide'?.55+Math.sin(t*2)*.08: moving?Math.abs(s)*.045:Math.sin(t*2)*.018);
+root.rotation.z=moving?c*.045:mode==='crouch'?.1:0;torso.rotation.x=mode==='glide'?.28:mode==='crouch'?.38:moving?s*.035:Math.sin(t*1.3)*.018;torso.rotation.z=moving?s*.025:0;
+legs.forEach((l,i)=>{let phase=p+(i===0?0:Math.PI);l.hip.rotation.x=moving?Math.sin(phase)*(mode==='run'?.85:.52):mode==='jump'?-.35:mode==='glide'?-.55:mode==='crouch'?1.0:Math.sin(t*1.2+i)*.025;l.knee.rotation.x=moving?Math.max(0,Math.cos(phase))*(mode==='run'?1.2:.8):mode==='jump'?.8:mode==='glide'?.25:mode==='crouch'?-.9:0;l.foot.rotation.x=moving?-.2:0});
+arms.forEach((a,i)=>{let phase=p+(i===0?Math.PI:0);a.shoulder.rotation.x=moving?Math.sin(phase)*(mode==='run'?.85:.48):mode==='glide'?-1.35:mode==='jump'?-1.1:mode==='wave'&&i===1?-2.1:mode==='attack'&&i===1?-.7:Math.sin(t*1.1+i)*.025;a.shoulder.rotation.z=mode==='glide'?a.side*-.65:mode==='wave'&&i===1?-.5:mode==='attack'&&i===1?-.35:a.side*.08;a.elbow.rotation.x=mode==='wave'&&i===1?-1.5:mode==='attack'&&i===1?-1.2:mode==='glide'?-.25: moving?-.25:0});
+wings.forEach((w,i)=>{let sgn=i===0?-1:1;w.rotation.z=mode==='glide'?sgn*(.8+Math.sin(t*5)*.13):sgn*(.12+Math.sin(t*1.7)*.035);w.rotation.x=mode==='glide'?-.2:0});
+cloak.rotation.z=Math.sin(t*3)*.045+(moving?Math.sin(p)*.08:0);head.rotation.y=Math.sin(t*.8)*.04;head.rotation.x=Math.sin(t*1.2)*.018;
+camera.lookAt(0,1.45,0);renderer.render(scene,camera)}
+requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))});
+</script></body></html>
